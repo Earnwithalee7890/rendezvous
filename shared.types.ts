@@ -131,23 +131,27 @@ export type ComplexTypesToArbitrary = {
     type: EnrichedParameterType,
     length: number,
     addresses: string[],
-    projectTraitImplementations: Record<string, ImplementedTraitType[]>
+    projectTraitImplementations: Record<string, ImplementedTraitType[]>,
+    dictionary?: Record<string, any[]>
   ) => fc.Arbitrary<any[]>;
   tuple: (
     items: { name: string; type: EnrichedParameterType }[],
     addresses: string[],
-    projectTraitImplementations: Record<string, ImplementedTraitType[]>
+    projectTraitImplementations: Record<string, ImplementedTraitType[]>,
+    dictionary?: Record<string, any[]>
   ) => fc.Arbitrary<object>;
   optional: (
     type: EnrichedParameterType,
     addresses: string[],
-    projectTraitImplementations: Record<string, ImplementedTraitType[]>
+    projectTraitImplementations: Record<string, ImplementedTraitType[]>,
+    dictionary?: Record<string, any[]>
   ) => fc.Arbitrary<any>;
   response: (
     okType: EnrichedParameterType,
     errType: EnrichedParameterType,
     addresses: string[],
-    projectTraitImplementations: Record<string, ImplementedTraitType[]>
+    projectTraitImplementations: Record<string, ImplementedTraitType[]>,
+    dictionary?: Record<string, any[]>
   ) => fc.Arbitrary<any>;
   trait_reference: (
     traitData: ImportedTraitType,

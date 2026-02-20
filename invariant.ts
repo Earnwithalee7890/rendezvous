@@ -38,6 +38,7 @@ import { ImplementedTraitType } from "./traits.types";
  * @param seed The seed for reproducible invariant testing.
  * @param runs The number of test runs.
  * @param timeout The execution timeout in milliseconds.
+ * @param dictionary The fuzzing dictionary.
  * @param dial The path to the dialer file.
  * @param bail Stop execution after the first failure and prevent further
  * shrinking.
@@ -54,6 +55,7 @@ export const checkInvariants = async (
   seed: number | undefined,
   runs: number | undefined,
   timeout: number | undefined,
+  dictionary: Record<string, any[]> | undefined,
   dial: string | undefined,
   bail: boolean,
   regr: boolean,
@@ -231,6 +233,7 @@ export const checkInvariants = async (
         rendezvousContractId,
         runs: regression.numRuns < 100 ? 100 : regression.numRuns,
         timeout: undefined, // no timeout for regressions by default
+        dictionary,
         seed: regression.seed,
         bail,
         dial: regression.dial,
@@ -253,6 +256,7 @@ export const checkInvariants = async (
       rendezvousContractId,
       runs,
       timeout,
+      dictionary,
       seed,
       bail,
       dial,
@@ -273,6 +277,7 @@ interface InvariantTestConfig {
   rendezvousContractId: string;
   runs: number | undefined;
   timeout: number | undefined;
+  dictionary: Record<string, any[]> | undefined;
   seed: number | undefined;
   bail: boolean;
   dial: string | undefined;
@@ -306,6 +311,7 @@ const invariantTest = async (
     rendezvousContractId,
     runs,
     timeout,
+    dictionary,
     seed,
     bail,
     dial,
@@ -408,7 +414,8 @@ const invariantTest = async (
                     ...functionToArbitrary(
                       selectedFunction,
                       simnetAddresses,
-                      projectTraitImplementations
+                      projectTraitImplementations,
+                      dictionary
                     )
                   )
                 )
@@ -417,7 +424,8 @@ const invariantTest = async (
                 ...functionToArbitrary(
                   r.selectedInvariant,
                   simnetAddresses,
-                  projectTraitImplementations
+                  projectTraitImplementations,
+                  dictionary
                 )
               ),
             })

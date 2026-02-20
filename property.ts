@@ -37,6 +37,7 @@ import { EnrichedContractInterfaceFunction } from "./shared.types";
  * @param seed The seed for reproducible property-based tests.
  * @param runs The number of test runs.
  * @param timeout The execution timeout in milliseconds.
+ * @param dictionary The fuzzing dictionary.
  * @param bail Stop execution after the first failure and prevent further
  * shrinking.
  * @param regr Whether to run regression tests only.
@@ -52,6 +53,7 @@ export const checkProperties = async (
   seed: number | undefined,
   runs: number | undefined,
   timeout: number | undefined,
+  dictionary: Record<string, any[]> | undefined,
   bail: boolean,
   regr: boolean,
   radio: EventEmitter
@@ -228,6 +230,7 @@ export const checkProperties = async (
         // failure, use the number of runs that failed.
         runs: regression.numRuns < 100 ? 100 : regression.numRuns,
         timeout: undefined, // no timeout for regressions by default
+        dictionary,
         seed: regression.seed,
         bail,
         radio,
@@ -249,6 +252,7 @@ export const checkProperties = async (
       testContractId,
       runs,
       timeout,
+      dictionary,
       seed,
       bail,
       radio,
@@ -268,6 +272,7 @@ interface PropertyTestConfig {
   testContractId: string;
   runs: number | undefined;
   timeout: number | undefined;
+  dictionary: Record<string, any[]> | undefined;
   seed: number | undefined;
   bail: boolean;
   radio: EventEmitter;
@@ -300,6 +305,7 @@ const propertyTest = async (
     testContractId,
     runs,
     timeout,
+    dictionary,
     seed,
     bail,
     radio,
@@ -369,7 +375,8 @@ const propertyTest = async (
                 ...functionToArbitrary(
                   r.selectedTestFunction,
                   simnetAddresses,
-                  projectTraitImplementations
+                  projectTraitImplementations,
+                  dictionary
                 )
               ),
             })

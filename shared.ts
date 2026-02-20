@@ -77,13 +77,15 @@ export const getFunctionsListForContract = (
 export const functionToArbitrary = (
   functionInterface: EnrichedContractInterfaceFunction,
   addresses: string[],
-  projectTraitImplementations: Record<string, ImplementedTraitType[]>
+  projectTraitImplementations: Record<string, ImplementedTraitType[]>,
+  dictionary?: Record<string, any[]>
 ): fc.Arbitrary<any>[] =>
   functionInterface.args.map((arg) =>
     parameterTypeToArbitrary(
       arg.type as EnrichedParameterType,
       addresses,
-      projectTraitImplementations
+      projectTraitImplementations,
+      dictionary
     )
   );
 
@@ -98,8 +100,11 @@ export const functionToArbitrary = (
 const parameterTypeToArbitrary = (
   type: EnrichedParameterType,
   addresses: string[],
-  projectTraitImplementations: Record<string, ImplementedTraitType[]>
+  projectTraitImplementations: Record<string, ImplementedTraitType[]>,
+  dictionary?: Record<string, any[]>
 ): fc.Arbitrary<any> => {
+  let baseArbitrary: fc.Arbitrary<any>;
+
   if (typeof type === "string") {
     // The type is a base type.
     if (type === "principal") {
@@ -107,46 +112,52 @@ const parameterTypeToArbitrary = (
         throw new Error(
           "No addresses could be retrieved from the simnet instance!"
         );
-      return baseTypesToArbitrary.principal(addresses);
-    } else return baseTypesToArbitrary[type];
+      baseArbitrary = baseTypesToArbitrary.principal(addresses);
+    } else {
+      baseArbitrary = baseTypesToArbitrary[type];
+    }
   } else {
     // The type is a complex type.
     if ("buffer" in type) {
-      return complexTypesToArbitrary["buffer"](type.buffer.length);
+      baseArbitrary = complexTypesToArbitrary["buffer"](type.buffer.length);
     } else if ("string-ascii" in type) {
-      return complexTypesToArbitrary["string-ascii"](
+      baseArbitrary = complexTypesToArbitrary["string-ascii"](
         type["string-ascii"].length
       );
     } else if ("string-utf8" in type) {
-      return complexTypesToArbitrary["string-utf8"](type["string-utf8"].length);
+      baseArbitrary = complexTypesToArbitrary["string-utf8"](type["string-utf8"].length);
     } else if ("list" in type) {
-      return complexTypesToArbitrary["list"](
+      baseArbitrary = complexTypesToArbitrary["list"](
         type.list.type,
         type.list.length,
         addresses,
-        projectTraitImplementations
+        projectTraitImplementations,
+        dictionary
       );
     } else if ("tuple" in type) {
-      return complexTypesToArbitrary["tuple"](
+      baseArbitrary = complexTypesToArbitrary["tuple"](
         type.tuple,
         addresses,
-        projectTraitImplementations
+        projectTraitImplementations,
+        dictionary
       );
     } else if ("optional" in type) {
-      return complexTypesToArbitrary["optional"](
+      baseArbitrary = complexTypesToArbitrary["optional"](
         type.optional,
         addresses,
-        projectTraitImplementations
+        projectTraitImplementations,
+        dictionary
       );
     } else if ("response" in type) {
-      return complexTypesToArbitrary.response(
+      baseArbitrary = complexTypesToArbitrary.response(
         type.response.ok,
         type.response.error,
         addresses,
-        projectTraitImplementations
+        projectTraitImplementations,
+        dictionary
       );
     } else if ("trait_reference" in type) {
-      return complexTypesToArbitrary.trait_reference(
+      baseArbitrary = complexTypesToArbitrary.trait_reference(
         type.trait_reference,
         projectTraitImplementations
       );
@@ -154,6 +165,17 @@ const parameterTypeToArbitrary = (
       throw new Error(`Unsupported complex type: ${JSON.stringify(type)}`);
     }
   }
+
+  const typeKey = typeof type === "string" ? type : Object.keys(type)[0];
+  const dictValues = dictionary?.[typeKey];
+  if (dictValues && dictValues.length > 0) {
+    return fc.oneof(
+      { arbitrary: fc.constantFrom(...dictValues), weight: 1 },
+      { arbitrary: baseArbitrary, weight: 3 }
+    );
+  }
+
+  return baseArbitrary;
 };
 
 /**
@@ -186,10 +208,11 @@ const complexTypesToArbitrary: ComplexTypesToArbitrary = {
     type: EnrichedParameterType,
     length: number,
     addresses: string[],
-    projectTraitImplementations: Record<string, ImplementedTraitType[]>
+    projectTraitImplementations: Record<string, ImplementedTraitType[]>,
+    dictionary?: Record<string, any[]>
   ) =>
     fc.array(
-      parameterTypeToArbitrary(type, addresses, projectTraitImplementations),
+      parameterTypeToArbitrary(type, addresses, projectTraitImplementations, dictionary),
       {
         maxLength: length,
       }
@@ -197,14 +220,16 @@ const complexTypesToArbitrary: ComplexTypesToArbitrary = {
   tuple: (
     items: { name: string; type: EnrichedParameterType }[],
     addresses: string[],
-    projectTraitImplementations: Record<string, ImplementedTraitType[]>
+    projectTraitImplementations: Record<string, ImplementedTraitType[]>,
+    dictionary?: Record<string, any[]>
   ) => {
     const tupleArbitraries: { [key: string]: fc.Arbitrary<any> } = {};
     items.forEach((item) => {
       tupleArbitraries[item.name] = parameterTypeToArbitrary(
         item.type,
         addresses,
-        projectTraitImplementations
+        projectTraitImplementations,
+        dictionary
       );
     });
     return fc.record(tupleArbitraries);
@@ -212,16 +237,18 @@ const complexTypesToArbitrary: ComplexTypesToArbitrary = {
   optional: (
     type: EnrichedParameterType,
     addresses: string[],
-    projectTraitImplementations: Record<string, ImplementedTraitType[]>
+    projectTraitImplementations: Record<string, ImplementedTraitType[]>,
+    dictionary?: Record<string, any[]>
   ) =>
     fc.option(
-      parameterTypeToArbitrary(type, addresses, projectTraitImplementations)
+      parameterTypeToArbitrary(type, addresses, projectTraitImplementations, dictionary)
     ),
   response: (
     okType: EnrichedParameterType,
     errType: EnrichedParameterType,
     addresses: string[],
-    projectTraitImplementations: Record<string, ImplementedTraitType[]>
+    projectTraitImplementations: Record<string, ImplementedTraitType[]>,
+    dictionary?: Record<string, any[]>
   ) =>
     fc.oneof(
       fc.record({
@@ -229,7 +256,8 @@ const complexTypesToArbitrary: ComplexTypesToArbitrary = {
         value: parameterTypeToArbitrary(
           okType,
           addresses,
-          projectTraitImplementations
+          projectTraitImplementations,
+          dictionary
         ),
       }),
       fc.record({
@@ -237,7 +265,8 @@ const complexTypesToArbitrary: ComplexTypesToArbitrary = {
         value: parameterTypeToArbitrary(
           errType,
           addresses,
-          projectTraitImplementations
+          projectTraitImplementations,
+          dictionary
         ),
       })
     ),

@@ -12,7 +12,7 @@ import {
 import { issueFirstClassCitizenship } from "./citizen";
 import { version } from "./package.json";
 import { red } from "ansicolor";
-import { existsSync } from "fs";
+import { existsSync, readFileSync } from "fs";
 import { parseArgs } from "util";
 
 
@@ -57,6 +57,7 @@ const helpMessage = `
     --seed=<n>    Seed for replay functionality
     --runs=<n>    Number of test iterations [default: 100]
     --timeout=<n> Execution timeout in milliseconds
+    --dict=<f>    Path to a JSON dictionary of values
     --dial=<f>    Path to custom dialers file
     --regr        Run regression tests only
     --bail        Stop on first failure
@@ -77,6 +78,7 @@ export async function main() {
       seed: { type: "string" },
       runs: { type: "string" },
       timeout: { type: "string" },
+      dict: { type: "string" },
       dial: { type: "string" },
       bail: { type: "boolean" },
       regr: { type: "boolean" },
@@ -98,6 +100,8 @@ export async function main() {
     runs: options.runs ? parseInt(options.runs, 10) : undefined,
     /** The execution timeout in milliseconds. */
     timeout: options.timeout ? parseInt(options.timeout, 10) : undefined,
+    /** Optional path to a JSON fuzzy dictionary */
+    dict: options.dict || undefined,
     /** Whether to bail on the first failure. */
     bail: options.bail || false,
     /** Whether to run regression tests only. */
@@ -178,6 +182,24 @@ export async function main() {
     radio.emit("logMessage", `Using timeout: ${runConfig.timeout}ms`);
   }
 
+  let dictionary: Record<string, any[]> | undefined = undefined;
+  if (runConfig.dict) {
+    if (existsSync(runConfig.dict as string)) {
+      try {
+        dictionary = JSON.parse(readFileSync(runConfig.dict as string, "utf8"));
+        radio.emit("logMessage", `Using dictionary: ${runConfig.dict}`);
+      } catch (e: any) {
+        radio.emit("logMessage", red(`\nError parsing dictionary file ${runConfig.dict}: ${e.message}`));
+        process.exitCode = 1;
+        return;
+      }
+    } else {
+      radio.emit("logMessage", red(`\nError: Dictionary file ${runConfig.dict} not found.`));
+      process.exitCode = 1;
+      return;
+    }
+  }
+
   if (runConfig.bail) {
     radio.emit("logMessage", `Bailing on first failure.`);
   }
@@ -235,6 +257,7 @@ export async function main() {
           runConfig.seed,
           runConfig.runs,
           runConfig.timeout,
+          dictionary,
           runConfig.dial,
           runConfig.bail,
           runConfig.regr,
@@ -253,6 +276,7 @@ export async function main() {
           runConfig.seed,
           runConfig.runs,
           runConfig.timeout,
+          dictionary,
           runConfig.bail,
           runConfig.regr,
           radio
