@@ -60,6 +60,7 @@ const helpMessage = `
     --dict=<f>    Path to a JSON dictionary of values
     --dial=<f>    Path to custom dialers file
     -q, --quiet   Suppress [PASS] and progression logs
+    --json        Output final results as JSON
     --regr        Run regression tests only
     --bail        Stop on first failure
     -h, --help    Show this message
@@ -69,8 +70,6 @@ const helpMessage = `
 
 export async function main() {
   const radio = new EventEmitter();
-  radio.on("logMessage", (log) => logger(log));
-  radio.on("logFailure", (log) => logger(red(log), "error"));
 
   const { positionals: positionalArgs, values: options } = parseArgs({
     allowPositionals: true,
@@ -82,6 +81,7 @@ export async function main() {
       dict: { type: "string" },
       dial: { type: "string" },
       quiet: { type: "boolean", short: "q" },
+      json: { type: "boolean" },
       bail: { type: "boolean" },
       regr: { type: "boolean" },
       help: { type: "boolean", short: "h" },
@@ -106,6 +106,8 @@ export async function main() {
     dict: options.dict || undefined,
     /** Suppress progression and success logs. */
     quiet: options.quiet || false,
+    /** Output final results as JSON. */
+    json: options.json || false,
     /** Whether to bail on the first failure. */
     bail: options.bail || false,
     /** Whether to run regression tests only. */
@@ -115,6 +117,11 @@ export async function main() {
     /** Whether to show the help message. */
     help: options.help || false,
   };
+
+  if (!runConfig.json) {
+    radio.on("logMessage", (log) => logger(log));
+    radio.on("logFailure", (log) => logger(red(log), "error"));
+  }
 
   if (runConfig.help) {
     radio.emit("logMessage", helpMessage);
@@ -268,6 +275,7 @@ export async function main() {
           dictionary,
           runConfig.dial,
           runConfig.quiet,
+          runConfig.json,
           runConfig.bail,
           runConfig.regr,
           radio
@@ -287,6 +295,7 @@ export async function main() {
           runConfig.timeout,
           dictionary,
           runConfig.quiet,
+          runConfig.json,
           runConfig.bail,
           runConfig.regr,
           radio

@@ -33,7 +33,8 @@ export function reporter(
   runDetails: RunDetails,
   radio: EventEmitter,
   type: "invariant" | "test",
-  statistics: Statistics
+  statistics: Statistics,
+  jsonOutput: boolean = false
 ) {
   const { counterexample, failed, numRuns, path, seed } = runDetails;
 
@@ -46,6 +47,67 @@ export function reporter(
       error?.message ||
       error?.toString() ||
       "Unknown error";
+
+    if (jsonOutput) {
+      if (type === "invariant") {
+        const ce = counterexample[0] as InvariantCounterExample;
+        console.log(JSON.stringify({
+          success: false,
+          type,
+          numRuns,
+          seed,
+          path,
+          error: clarityError,
+          counterexample: {
+            contract: getContractNameFromContractId(ce.rendezvousContractId),
+            functions: ce.selectedFunctions.map(f => f.name),
+            arguments: ce.selectedFunctionsArgsList,
+            callers: ce.sutCallers.map(c => c[0]),
+            outputs: ce.selectedFunctions.map(f => f.outputs),
+            invariant: ce.selectedInvariant.name,
+            invariantArgs: ce.invariantArgs,
+            invariantCaller: ce.invariantCaller[0]
+          },
+          statistics: {
+            sut: {
+              successful: Object.fromEntries(statistics.sut?.successful || new Map()),
+              ignored: Object.fromEntries(statistics.sut?.failed || new Map())
+            },
+            invariants: {
+              passed: Object.fromEntries(statistics.invariant?.successful || new Map()),
+              failed: Object.fromEntries(statistics.invariant?.failed || new Map())
+            }
+          }
+        }, null, 2));
+      } else {
+        const ce = counterexample[0] as TestCounterExample;
+        console.log(JSON.stringify({
+          success: false,
+          type,
+          numRuns,
+          seed,
+          path,
+          error: clarityError,
+          counterexample: {
+            contract: getContractNameFromContractId(ce.rendezvousContractId),
+            testFunction: ce.selectedTestFunction.name,
+            arguments: ce.functionArgs,
+            caller: ce.testCaller[0],
+            outputs: ce.selectedTestFunction.outputs
+          },
+          statistics: {
+            tests: {
+              passed: Object.fromEntries(statistics.test?.successful || new Map()),
+              discarded: Object.fromEntries(statistics.test?.discarded || new Map()),
+              failed: Object.fromEntries(statistics.test?.failed || new Map())
+            }
+          }
+        }, null, 2));
+      }
+
+      process.exitCode = 1;
+      return;
+    }
 
     // Report general run data.
     radio.emit(
@@ -75,11 +137,11 @@ export function reporter(
                 selectedFunction.name
             )
             .join(", ")} (${ce.selectedFunctions
-            .map(
-              (selectedFunction: ContractInterfaceFunction) =>
-                selectedFunction.access
-            )
-            .join(", ")})`
+              .map(
+                (selectedFunction: ContractInterfaceFunction) =>
+                  selectedFunction.access
+              )
+              .join(", ")})`
         );
         radio.emit(
           "logFailure",
@@ -118,13 +180,12 @@ export function reporter(
           `\nWhat happened? Rendezvous went on a rampage and found a weak spot:\n`
         );
 
-        const formattedError = `The invariant "${
-          ce.selectedInvariant.name
-        }" returned:\n\n${clarityError
-          .toString()
-          .split("\n")
-          .map((line: string) => "    " + line)
-          .join("\n")}\n`;
+        const formattedError = `The invariant "${ce.selectedInvariant.name
+          }" returned:\n\n${clarityError
+            .toString()
+            .split("\n")
+            .map((line: string) => "    " + line)
+            .join("\n")}\n`;
 
         radio.emit("logFailure", formattedError);
 
@@ -160,13 +221,12 @@ export function reporter(
           `\nWhat happened? Rendezvous went on a rampage and found a weak spot:\n`
         );
 
-        const formattedError = `The test function "${
-          ce.selectedTestFunction.name
-        }" returned:\n\n${clarityError
-          .toString()
-          .split("\n")
-          .map((line: string) => "    " + line)
-          .join("\n")}\n`;
+        const formattedError = `The test function "${ce.selectedTestFunction.name
+          }" returned:\n\n${clarityError
+            .toString()
+            .split("\n")
+            .map((line: string) => "    " + line)
+            .join("\n")}\n`;
 
         radio.emit("logFailure", formattedError);
         break;
@@ -177,11 +237,35 @@ export function reporter(
     // scripts, CI systems, and other tools that check process exit status.
     process.exitCode = 1;
   } else {
+    if (jsonOutput) {
+      console.log(JSON.stringify({
+        success: true,
+        type,
+        numRuns,
+        statistics: type === "invariant" ? {
+          sut: {
+            successful: Object.fromEntries(statistics.sut?.successful || new Map()),
+            ignored: Object.fromEntries(statistics.sut?.failed || new Map())
+          },
+          invariants: {
+            passed: Object.fromEntries(statistics.invariant?.successful || new Map()),
+            failed: Object.fromEntries(statistics.invariant?.failed || new Map())
+          }
+        } : {
+          tests: {
+            passed: Object.fromEntries(statistics.test?.successful || new Map()),
+            discarded: Object.fromEntries(statistics.test?.discarded || new Map()),
+            failed: Object.fromEntries(statistics.test?.failed || new Map())
+          }
+        }
+      }, null, 2));
+      return;
+    }
+
     radio.emit(
       "logMessage",
       green(
-        `\nOK, ${
-          type === "invariant" ? "invariants" : "properties"
+        `\nOK, ${type === "invariant" ? "invariants" : "properties"
         } passed after ${numRuns} runs.\n`
       )
     );

@@ -39,6 +39,7 @@ import { EnrichedContractInterfaceFunction } from "./shared.types";
  * @param timeout The execution timeout in milliseconds.
  * @param dictionary The fuzzing dictionary.
  * @param quiet Suppresses [PASS] and progression logs.
+ * @param json Output final results as JSON.
  * @param bail Stop execution after the first failure and prevent further
  * shrinking.
  * @param regr Whether to run regression tests only.
@@ -56,6 +57,7 @@ export const checkProperties = async (
   timeout: number | undefined,
   dictionary: Record<string, any[]> | undefined,
   quiet: boolean,
+  json: boolean,
   bail: boolean,
   regr: boolean,
   radio: EventEmitter
@@ -235,6 +237,7 @@ export const checkProperties = async (
         dictionary,
         seed: regression.seed,
         quiet,
+        json,
         bail,
         radio,
         testFunctions,
@@ -258,6 +261,7 @@ export const checkProperties = async (
       dictionary,
       seed,
       quiet,
+      json,
       bail,
       radio,
       testFunctions,
@@ -279,6 +283,7 @@ interface PropertyTestConfig {
   dictionary: Record<string, any[]> | undefined;
   seed: number | undefined;
   quiet: boolean;
+  json: boolean;
   bail: boolean;
   radio: EventEmitter;
 }
@@ -313,6 +318,7 @@ const propertyTest = async (
     dictionary,
     seed,
     quiet,
+    json,
     bail,
     radio,
     testFunctions,
@@ -342,7 +348,7 @@ const propertyTest = async (
   }
 
   const radioReporter = async (runDetails: any) => {
-    reporter(runDetails, radio, "test", statistics);
+    reporter(runDetails, radio, "test", statistics, json);
 
     // Persist failures for regression testing.
     if (runDetails.failed) {

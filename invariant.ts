@@ -41,6 +41,7 @@ import { ImplementedTraitType } from "./traits.types";
  * @param dictionary The fuzzing dictionary.
  * @param dial The path to the dialer file.
  * @param quiet Suppresses [PASS] and progression logs.
+ * @param json Output final results as JSON.
  * @param bail Stop execution after the first failure and prevent further
  * shrinking.
  * @param regr Whether to run regression tests only.
@@ -59,6 +60,7 @@ export const checkInvariants = async (
   dictionary: Record<string, any[]> | undefined,
   dial: string | undefined,
   quiet: boolean,
+  json: boolean,
   bail: boolean,
   regr: boolean,
   radio: EventEmitter
@@ -238,6 +240,7 @@ export const checkInvariants = async (
         dictionary,
         seed: regression.seed,
         quiet,
+        json,
         bail,
         dial: regression.dial,
         radio,
@@ -262,6 +265,7 @@ export const checkInvariants = async (
       dictionary,
       seed,
       quiet,
+      json,
       bail,
       dial,
       radio,
@@ -284,6 +288,7 @@ interface InvariantTestConfig {
   dictionary: Record<string, any[]> | undefined;
   seed: number | undefined;
   quiet: boolean;
+  json: boolean;
   bail: boolean;
   dial: string | undefined;
   radio: EventEmitter;
@@ -319,6 +324,7 @@ const invariantTest = async (
     dictionary,
     seed,
     quiet,
+    json,
     bail,
     dial,
     radio,
@@ -369,7 +375,7 @@ const invariantTest = async (
   }
 
   const radioReporter = async (runDetails: any) => {
-    reporter(runDetails, radio, "invariant", statistics);
+    reporter(runDetails, radio, "invariant", statistics, json);
 
     // Persist failures for regression testing.
     if (runDetails.failed) {
