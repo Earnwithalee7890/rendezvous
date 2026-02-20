@@ -96,8 +96,8 @@ export async function main() {
     sutContractName: sutContractName,
     /** The type of testing to be executed. Valid values: test, invariant. */
     type: type?.toLowerCase(),
-    /** The seed to use for the replay functionality. */
-    seed: options.seed ? parseInt(options.seed, 10) : undefined,
+    /** The seed to use for the replay functionality. If not provided, generates a uniform random seed. */
+    seed: options.seed ? parseInt(options.seed, 10) : Math.floor(Math.random() * 0xffffffff),
     /** The number of runs to use. */
     runs: options.runs ? parseInt(options.runs, 10) : undefined,
     /** The execution timeout in milliseconds. */
@@ -181,8 +181,10 @@ export async function main() {
   radio.emit("logMessage", `Using manifest path: ${manifestPath}`);
   radio.emit("logMessage", `Target contract: ${runConfig.sutContractName}`);
 
-  if (runConfig.seed !== undefined) {
+  if (options.seed !== undefined) {
     radio.emit("logMessage", `Using seed: ${runConfig.seed}`);
+  } else {
+    radio.emit("logMessage", `Using random seed: ${runConfig.seed}`);
   }
 
   if (runConfig.runs !== undefined) {
