@@ -152,10 +152,17 @@ export async function main() {
    * The relative path to the manifest file, either `Clarinet.toml` or
    * `Clarinet-<contract-name>.toml`. If the latter exists, it is used.
    */
-  const manifestPath = join(
-    runConfig.manifestDir,
-    getManifestFileName(runConfig.manifestDir, runConfig.sutContractName)
-  );
+  const manifestFileName = getManifestFileName(runConfig.manifestDir, runConfig.sutContractName);
+  const manifestPath = join(runConfig.manifestDir, manifestFileName);
+
+  if (!existsSync(manifestPath)) {
+    radio.emit(
+      "logMessage",
+      red(`\nError: Could not find ${manifestFileName} in the target directory.`)
+    );
+    process.exitCode = 1;
+    return;
+  }
   radio.emit("logMessage", `Using manifest path: ${manifestPath}`);
   radio.emit("logMessage", `Target contract: ${runConfig.sutContractName}`);
 
