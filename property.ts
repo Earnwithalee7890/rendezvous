@@ -36,6 +36,7 @@ import { EnrichedContractInterfaceFunction } from "./shared.types";
  * function interfaces.
  * @param seed The seed for reproducible property-based tests.
  * @param runs The number of test runs.
+ * @param timeout The execution timeout in milliseconds.
  * @param bail Stop execution after the first failure and prevent further
  * shrinking.
  * @param regr Whether to run regression tests only.
@@ -50,6 +51,7 @@ export const checkProperties = async (
   rendezvousAllFunctions: Map<string, ContractInterfaceFunction[]>,
   seed: number | undefined,
   runs: number | undefined,
+  timeout: number | undefined,
   bail: boolean,
   regr: boolean,
   radio: EventEmitter
@@ -73,11 +75,11 @@ export const checkProperties = async (
   const enrichedTestFunctionsInterfaces =
     traitReferenceFunctionsCount > 0
       ? enrichInterfaceWithTraitData(
-          simnet.getContractAST(targetContractName),
-          traitReferenceMap,
-          allTestFunctions,
-          testContractId
-        )
+        simnet.getContractAST(targetContractName),
+        traitReferenceMap,
+        allTestFunctions,
+        testContractId
+      )
       : testContractsTestFunctions;
 
   const projectTraitImplementations =
@@ -90,11 +92,11 @@ export const checkProperties = async (
   const functionsMissingTraitImplementations =
     traitReferenceFunctionsCount > 0
       ? getNonTestableTraitFunctions(
-          enrichedTestFunctionsInterfaces,
-          traitReferenceMap,
-          projectTraitImplementations,
-          testContractId
-        )
+        enrichedTestFunctionsInterfaces,
+        traitReferenceMap,
+        projectTraitImplementations,
+        testContractId
+      )
       : [];
 
   // If the tests contain trait reference functions without eligible trait
@@ -156,13 +158,13 @@ export const checkProperties = async (
     Array.from(pairedMap).some(([testFunctionName, discardFunctionName]) =>
       discardFunctionName
         ? !validateDiscardFunction(
-            contractId,
-            discardFunctionName,
-            testFunctionName,
-            testContractsDiscardFunctions,
-            testContractsTestFunctions,
-            radio
-          )
+          contractId,
+          discardFunctionName,
+          testFunctionName,
+          testContractsDiscardFunctions,
+          testContractsTestFunctions,
+          radio
+        )
         : false
     )
   );
@@ -225,6 +227,7 @@ export const checkProperties = async (
         // default value of 100. If more runs were needed to reproduce the
         // failure, use the number of runs that failed.
         runs: regression.numRuns < 100 ? 100 : regression.numRuns,
+        timeout: undefined, // no timeout for regressions by default
         seed: regression.seed,
         bail,
         radio,
@@ -245,6 +248,7 @@ export const checkProperties = async (
       targetContractName,
       testContractId,
       runs,
+      timeout,
       seed,
       bail,
       radio,
@@ -263,6 +267,7 @@ interface PropertyTestConfig {
   targetContractName: string;
   testContractId: string;
   runs: number | undefined;
+  timeout: number | undefined;
   seed: number | undefined;
   bail: boolean;
   radio: EventEmitter;
@@ -294,6 +299,7 @@ const propertyTest = async (
     targetContractName,
     testContractId,
     runs,
+    timeout,
     seed,
     bail,
     radio,
@@ -374,15 +380,15 @@ const propertyTest = async (
             .record({
               burnBlocks: r.canMineBlocks
                 ? // This arbitrary produces integers with a maximum value
-                  // inversely proportional to the number of runs:
-                  // - Fewer runs result in a higher maximum burn blocks,
-                  //   allowing more blocks to be mined.
-                  // - More runs result in a lower maximum burn blocks, as more
-                  //   blocks are mined overall.
-                  fc.integer({
-                    min: 1,
-                    max: Math.ceil(100_000 / (runs || 100)),
-                  })
+                // inversely proportional to the number of runs:
+                // - Fewer runs result in a higher maximum burn blocks,
+                //   allowing more blocks to be mined.
+                // - More runs result in a lower maximum burn blocks, as more
+                //   blocks are mined overall.
+                fc.integer({
+                  min: 1,
+                  max: Math.ceil(100_000 / (runs || 100)),
+                })
                 : fc.constant(0),
             })
             .map((burnBlocks) => ({ ...r, ...burnBlocks }))
@@ -427,12 +433,12 @@ const propertyTest = async (
           radio.emit(
             "logMessage",
             `₿ ${simnet.burnBlockHeight.toString().padStart(8)} ` +
-              `Ӿ ${simnet.blockHeight.toString().padStart(8)}   ` +
-              `${dim(testCallerWallet)} ` +
-              `${yellow("[WARN]")} ` +
-              `${targetContractName} ` +
-              `${underline(r.selectedTestFunction.name)} ` +
-              dim(printedTestFunctionArgs)
+            `Ӿ ${simnet.blockHeight.toString().padStart(8)}   ` +
+            `${dim(testCallerWallet)} ` +
+            `${yellow("[WARN]")} ` +
+            `${targetContractName} ` +
+            `${underline(r.selectedTestFunction.name)} ` +
+            dim(printedTestFunctionArgs)
           );
         } else {
           try {
@@ -463,13 +469,13 @@ const propertyTest = async (
               radio.emit(
                 "logMessage",
                 `₿ ${simnet.burnBlockHeight.toString().padStart(8)} ` +
-                  `Ӿ ${simnet.blockHeight.toString().padStart(8)}   ` +
-                  `${dim(testCallerWallet)} ` +
-                  `${yellow("[WARN]")} ` +
-                  `${targetContractName} ` +
-                  `${underline(r.selectedTestFunction.name)} ` +
-                  `${dim(printedTestFunctionArgs)} ` +
-                  yellow(testFunctionCallClarityResult)
+                `Ӿ ${simnet.blockHeight.toString().padStart(8)}   ` +
+                `${dim(testCallerWallet)} ` +
+                `${yellow("[WARN]")} ` +
+                `${targetContractName} ` +
+                `${underline(r.selectedTestFunction.name)} ` +
+                `${dim(printedTestFunctionArgs)} ` +
+                yellow(testFunctionCallClarityResult)
               );
             } else if (
               !discardedInPlace &&
@@ -479,18 +485,18 @@ const propertyTest = async (
               statistics.test!.successful.set(
                 r.selectedTestFunction.name,
                 statistics.test!.successful.get(r.selectedTestFunction.name)! +
-                  1
+                1
               );
               radio.emit(
                 "logMessage",
                 `₿ ${simnet.burnBlockHeight.toString().padStart(8)} ` +
-                  `Ӿ ${simnet.blockHeight.toString().padStart(8)}   ` +
-                  `${dim(testCallerWallet)} ` +
-                  `${green("[PASS]")} ` +
-                  `${targetContractName} ` +
-                  `${underline(r.selectedTestFunction.name)} ` +
-                  `${printedTestFunctionArgs} ` +
-                  green(testFunctionCallClarityResult)
+                `Ӿ ${simnet.blockHeight.toString().padStart(8)}   ` +
+                `${dim(testCallerWallet)} ` +
+                `${green("[PASS]")} ` +
+                `${targetContractName} ` +
+                `${underline(r.selectedTestFunction.name)} ` +
+                `${printedTestFunctionArgs} ` +
+                green(testFunctionCallClarityResult)
               );
 
               if (r.canMineBlocks) {
@@ -516,21 +522,21 @@ const propertyTest = async (
                 : error &&
                   typeof error === "string" &&
                   error.toLowerCase().includes("runtime")
-                ? "(runtime)"
-                : "(unknown)";
+                  ? "(runtime)"
+                  : "(unknown)";
 
             // Capture the error and log the test failure.
             radio.emit(
               "logMessage",
               red(
                 `₿ ${simnet.burnBlockHeight.toString().padStart(8)} ` +
-                  `Ӿ ${simnet.blockHeight.toString().padStart(8)}   ` +
-                  `${testCallerWallet} ` +
-                  `[FAIL] ` +
-                  `${targetContractName} ` +
-                  `${underline(r.selectedTestFunction.name)} ` +
-                  `${printedTestFunctionArgs} ` +
-                  displayedError
+                `Ӿ ${simnet.blockHeight.toString().padStart(8)}   ` +
+                `${testCallerWallet} ` +
+                `[FAIL] ` +
+                `${targetContractName} ` +
+                `${underline(r.selectedTestFunction.name)} ` +
+                `${printedTestFunctionArgs} ` +
+                displayedError
               )
             );
 
@@ -546,6 +552,7 @@ const propertyTest = async (
       reporter: radioReporter,
       seed: seed,
       verbose: true,
+      interruptAfterTimeLimit: timeout,
     }
   );
 };

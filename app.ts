@@ -56,6 +56,7 @@ const helpMessage = `
   Options:
     --seed=<n>    Seed for replay functionality
     --runs=<n>    Number of test iterations [default: 100]
+    --timeout=<n> Execution timeout in milliseconds
     --dial=<f>    Path to custom dialers file
     --regr        Run regression tests only
     --bail        Stop on first failure
@@ -75,6 +76,7 @@ export async function main() {
     options: {
       seed: { type: "string" },
       runs: { type: "string" },
+      timeout: { type: "string" },
       dial: { type: "string" },
       bail: { type: "boolean" },
       regr: { type: "boolean" },
@@ -94,6 +96,8 @@ export async function main() {
     seed: options.seed ? parseInt(options.seed, 10) : undefined,
     /** The number of runs to use. */
     runs: options.runs ? parseInt(options.runs, 10) : undefined,
+    /** The execution timeout in milliseconds. */
+    timeout: options.timeout ? parseInt(options.timeout, 10) : undefined,
     /** Whether to bail on the first failure. */
     bail: options.bail || false,
     /** Whether to run regression tests only. */
@@ -163,6 +167,10 @@ export async function main() {
     radio.emit("logMessage", `Using runs: ${runConfig.runs}`);
   }
 
+  if (runConfig.timeout !== undefined) {
+    radio.emit("logMessage", `Using timeout: ${runConfig.timeout}ms`);
+  }
+
   if (runConfig.bail) {
     radio.emit("logMessage", `Bailing on first failure.`);
   }
@@ -219,6 +227,7 @@ export async function main() {
           rendezvousAllFunctions,
           runConfig.seed,
           runConfig.runs,
+          runConfig.timeout,
           runConfig.dial,
           runConfig.bail,
           runConfig.regr,
@@ -236,6 +245,7 @@ export async function main() {
           rendezvousAllFunctions,
           runConfig.seed,
           runConfig.runs,
+          runConfig.timeout,
           runConfig.bail,
           runConfig.regr,
           radio

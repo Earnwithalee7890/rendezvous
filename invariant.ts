@@ -37,6 +37,7 @@ import { ImplementedTraitType } from "./traits.types";
  * target contract.
  * @param seed The seed for reproducible invariant testing.
  * @param runs The number of test runs.
+ * @param timeout The execution timeout in milliseconds.
  * @param dial The path to the dialer file.
  * @param bail Stop execution after the first failure and prevent further
  * shrinking.
@@ -52,6 +53,7 @@ export const checkInvariants = async (
   rendezvousAllFunctions: Map<string, ContractInterfaceFunction[]>,
   seed: number | undefined,
   runs: number | undefined,
+  timeout: number | undefined,
   dial: string | undefined,
   bail: boolean,
   regr: boolean,
@@ -89,21 +91,21 @@ export const checkInvariants = async (
   const enrichedSutFunctionsInterfaces =
     traitReferenceSutFunctions.length > 0
       ? enrichInterfaceWithTraitData(
-          simnet.getContractAST(targetContractName),
-          sutTraitReferenceMap,
-          sutFunctions,
-          rendezvousContractId
-        )
+        simnet.getContractAST(targetContractName),
+        sutTraitReferenceMap,
+        sutFunctions,
+        rendezvousContractId
+      )
       : rendezvousSutFunctions;
 
   const enrichedInvariantFunctionsInterfaces =
     traitReferenceInvariantFunctions.length > 0
       ? enrichInterfaceWithTraitData(
-          simnet.getContractAST(targetContractName),
-          invariantTraitReferenceMap,
-          invariantFunctions,
-          rendezvousContractId
-        )
+        simnet.getContractAST(targetContractName),
+        invariantTraitReferenceMap,
+        invariantFunctions,
+        rendezvousContractId
+      )
       : rendezvousInvariantFunctions;
 
   // Map all the project/requirement contracts to the traits they implement.
@@ -228,6 +230,7 @@ export const checkInvariants = async (
         targetContractName,
         rendezvousContractId,
         runs: regression.numRuns < 100 ? 100 : regression.numRuns,
+        timeout: undefined, // no timeout for regressions by default
         seed: regression.seed,
         bail,
         dial: regression.dial,
@@ -249,6 +252,7 @@ export const checkInvariants = async (
       targetContractName,
       rendezvousContractId,
       runs,
+      timeout,
       seed,
       bail,
       dial,
@@ -268,6 +272,7 @@ interface InvariantTestConfig {
   targetContractName: string;
   rendezvousContractId: string;
   runs: number | undefined;
+  timeout: number | undefined;
   seed: number | undefined;
   bail: boolean;
   dial: string | undefined;
@@ -300,6 +305,7 @@ const invariantTest = async (
     targetContractName,
     rendezvousContractId,
     runs,
+    timeout,
     seed,
     bail,
     dial,
@@ -422,15 +428,15 @@ const invariantTest = async (
             .record({
               burnBlocks: r.canMineBlocks
                 ? // This arbitrary produces integers with a maximum value
-                  // inversely proportional to the number of runs:
-                  // - Fewer runs result in a higher maximum burn blocks,
-                  //   allowing more blocks to be mined.
-                  // - More runs result in a lower maximum burn blocks, as more
-                  //   blocks are mined overall.
-                  fc.integer({
-                    min: 1,
-                    max: Math.ceil(100_000 / (runs || 100)),
-                  })
+                // inversely proportional to the number of runs:
+                // - Fewer runs result in a higher maximum burn blocks,
+                //   allowing more blocks to be mined.
+                // - More runs result in a lower maximum burn blocks, as more
+                //   blocks are mined overall.
+                fc.integer({
+                  min: 1,
+                  max: Math.ceil(100_000 / (runs || 100)),
+                })
                 : fc.constant(0),
             })
             .map((burnBlocks) => ({ ...r, ...burnBlocks }))
@@ -514,12 +520,12 @@ const invariantTest = async (
               radio.emit(
                 "logMessage",
                 `₿ ${simnet.burnBlockHeight.toString().padStart(8)} ` +
-                  `Ӿ ${simnet.blockHeight.toString().padStart(8)}   ` +
-                  dim(`${sutCallerWallet}        `) +
-                  `${targetContractName} ` +
-                  `${underline(selectedFunction.name)} ` +
-                  `${printedFunctionArgs} ` +
-                  green(selectedFunctionClarityResult)
+                `Ӿ ${simnet.blockHeight.toString().padStart(8)}   ` +
+                dim(`${sutCallerWallet}        `) +
+                `${targetContractName} ` +
+                `${underline(selectedFunction.name)} ` +
+                `${printedFunctionArgs} ` +
+                green(selectedFunctionClarityResult)
               );
 
               try {
@@ -543,12 +549,12 @@ const invariantTest = async (
                 "logMessage",
                 dim(
                   `₿ ${simnet.burnBlockHeight.toString().padStart(8)} ` +
-                    `Ӿ ${simnet.blockHeight.toString().padStart(8)}   ` +
-                    `${sutCallerWallet}        ` +
-                    `${targetContractName} ` +
-                    `${underline(selectedFunction.name)} ` +
-                    `${printedFunctionArgs} ` +
-                    red(selectedFunctionClarityResult)
+                  `Ӿ ${simnet.blockHeight.toString().padStart(8)}   ` +
+                  `${sutCallerWallet}        ` +
+                  `${targetContractName} ` +
+                  `${underline(selectedFunction.name)} ` +
+                  `${printedFunctionArgs} ` +
+                  red(selectedFunctionClarityResult)
                 )
               );
             }
@@ -561,8 +567,8 @@ const invariantTest = async (
             } else {
               const displayedError =
                 error &&
-                typeof error === "string" &&
-                error.toLowerCase().includes("runtime")
+                  typeof error === "string" &&
+                  error.toLowerCase().includes("runtime")
                   ? "(runtime)"
                   : "(unknown)";
               // If the function call fails with a runtime error, log a dimmed
@@ -572,12 +578,12 @@ const invariantTest = async (
                 "logMessage",
                 dim(
                   `₿ ${simnet.burnBlockHeight.toString().padStart(8)} ` +
-                    `Ӿ ${simnet.blockHeight.toString().padStart(8)}   ` +
-                    `${sutCallerWallet}        ` +
-                    `${targetContractName} ` +
-                    `${underline(selectedFunction.name)} ` +
-                    `${printedFunctionArgs} ` +
-                    red(displayedError)
+                  `Ӿ ${simnet.blockHeight.toString().padStart(8)}   ` +
+                  `${sutCallerWallet}        ` +
+                  `${targetContractName} ` +
+                  `${underline(selectedFunction.name)} ` +
+                  `${printedFunctionArgs} ` +
+                  red(displayedError)
                 )
               );
             }
@@ -615,18 +621,18 @@ const invariantTest = async (
             statistics.invariant!.successful.set(
               r.selectedInvariant.name,
               statistics.invariant!.successful.get(r.selectedInvariant.name)! +
-                1
+              1
             );
             radio.emit(
               "logMessage",
               `₿ ${simnet.burnBlockHeight.toString().padStart(8)} ` +
-                `Ӿ ${simnet.blockHeight.toString().padStart(8)}   ` +
-                `${dim(invariantCallerWallet)} ` +
-                `${green("[PASS]")} ` +
-                `${targetContractName} ` +
-                `${underline(r.selectedInvariant.name)} ` +
-                `${printedInvariantArgs} ` +
-                green(invariantCallClarityResult)
+              `Ӿ ${simnet.blockHeight.toString().padStart(8)}   ` +
+              `${dim(invariantCallerWallet)} ` +
+              `${green("[PASS]")} ` +
+              `${targetContractName} ` +
+              `${underline(r.selectedInvariant.name)} ` +
+              `${printedInvariantArgs} ` +
+              green(invariantCallClarityResult)
             );
           } else {
             statistics.invariant!.failed.set(
@@ -637,13 +643,13 @@ const invariantTest = async (
               "logMessage",
               red(
                 `₿ ${simnet.burnBlockHeight.toString().padStart(8)} ` +
-                  `Ӿ ${simnet.blockHeight.toString().padStart(8)}   ` +
-                  `${invariantCallerWallet} ` +
-                  `[FAIL] ` +
-                  `${targetContractName} ` +
-                  `${underline(r.selectedInvariant.name)} ` +
-                  `${printedInvariantArgs} ` +
-                  red(invariantCallClarityResult)
+                `Ӿ ${simnet.blockHeight.toString().padStart(8)}   ` +
+                `${invariantCallerWallet} ` +
+                `[FAIL] ` +
+                `${targetContractName} ` +
+                `${underline(r.selectedInvariant.name)} ` +
+                `${printedInvariantArgs} ` +
+                red(invariantCallClarityResult)
               )
             );
 
@@ -663,12 +669,12 @@ const invariantTest = async (
               "logMessage",
               red(
                 `₿ ${simnet.burnBlockHeight.toString().padStart(8)} ` +
-                  `Ӿ ${simnet.blockHeight.toString().padStart(8)}   ` +
-                  `${invariantCallerWallet} ` +
-                  `[FAIL] ` +
-                  `${targetContractName} ` +
-                  `${underline(r.selectedInvariant.name)} ` +
-                  printedInvariantArgs
+                `Ӿ ${simnet.blockHeight.toString().padStart(8)}   ` +
+                `${invariantCallerWallet} ` +
+                `[FAIL] ` +
+                `${targetContractName} ` +
+                `${underline(r.selectedInvariant.name)} ` +
+                printedInvariantArgs
               )
             );
           }
@@ -688,6 +694,7 @@ const invariantTest = async (
       reporter: radioReporter,
       seed: seed,
       verbose: true,
+      interruptAfterTimeLimit: timeout,
     }
   );
 };
