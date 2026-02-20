@@ -40,6 +40,7 @@ import { ImplementedTraitType } from "./traits.types";
  * @param timeout The execution timeout in milliseconds.
  * @param dictionary The fuzzing dictionary.
  * @param dial The path to the dialer file.
+ * @param quiet Suppresses [PASS] and progression logs.
  * @param bail Stop execution after the first failure and prevent further
  * shrinking.
  * @param regr Whether to run regression tests only.
@@ -57,6 +58,7 @@ export const checkInvariants = async (
   timeout: number | undefined,
   dictionary: Record<string, any[]> | undefined,
   dial: string | undefined,
+  quiet: boolean,
   bail: boolean,
   regr: boolean,
   radio: EventEmitter
@@ -235,6 +237,7 @@ export const checkInvariants = async (
         timeout: undefined, // no timeout for regressions by default
         dictionary,
         seed: regression.seed,
+        quiet,
         bail,
         dial: regression.dial,
         radio,
@@ -258,6 +261,7 @@ export const checkInvariants = async (
       timeout,
       dictionary,
       seed,
+      quiet,
       bail,
       dial,
       radio,
@@ -279,6 +283,7 @@ interface InvariantTestConfig {
   timeout: number | undefined;
   dictionary: Record<string, any[]> | undefined;
   seed: number | undefined;
+  quiet: boolean;
   bail: boolean;
   dial: string | undefined;
   radio: EventEmitter;
@@ -313,6 +318,7 @@ const invariantTest = async (
     timeout,
     dictionary,
     seed,
+    quiet,
     bail,
     dial,
     radio,
@@ -631,17 +637,19 @@ const invariantTest = async (
               statistics.invariant!.successful.get(r.selectedInvariant.name)! +
               1
             );
-            radio.emit(
-              "logMessage",
-              `₿ ${simnet.burnBlockHeight.toString().padStart(8)} ` +
-              `Ӿ ${simnet.blockHeight.toString().padStart(8)}   ` +
-              `${dim(invariantCallerWallet)} ` +
-              `${green("[PASS]")} ` +
-              `${targetContractName} ` +
-              `${underline(r.selectedInvariant.name)} ` +
-              `${printedInvariantArgs} ` +
-              green(invariantCallClarityResult)
-            );
+            if (!quiet) {
+              radio.emit(
+                "logMessage",
+                `₿ ${simnet.burnBlockHeight.toString().padStart(8)} ` +
+                `Ӿ ${simnet.blockHeight.toString().padStart(8)}   ` +
+                `${dim(invariantCallerWallet)} ` +
+                `${green("[PASS]")} ` +
+                `${targetContractName} ` +
+                `${underline(r.selectedInvariant.name)} ` +
+                `${printedInvariantArgs} ` +
+                green(invariantCallClarityResult)
+              );
+            }
           } else {
             statistics.invariant!.failed.set(
               r.selectedInvariant.name,
@@ -701,7 +709,7 @@ const invariantTest = async (
       numRuns: runs,
       reporter: radioReporter,
       seed: seed,
-      verbose: true,
+      verbose: false, // let's turn off fast-check verbose to rely on our hooks
       interruptAfterTimeLimit: timeout,
     }
   );

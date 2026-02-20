@@ -59,6 +59,7 @@ const helpMessage = `
     --timeout=<n> Execution timeout in milliseconds
     --dict=<f>    Path to a JSON dictionary of values
     --dial=<f>    Path to custom dialers file
+    -q, --quiet   Suppress [PASS] and progression logs
     --regr        Run regression tests only
     --bail        Stop on first failure
     -h, --help    Show this message
@@ -80,6 +81,7 @@ export async function main() {
       timeout: { type: "string" },
       dict: { type: "string" },
       dial: { type: "string" },
+      quiet: { type: "boolean", short: "q" },
       bail: { type: "boolean" },
       regr: { type: "boolean" },
       help: { type: "boolean", short: "h" },
@@ -102,6 +104,8 @@ export async function main() {
     timeout: options.timeout ? parseInt(options.timeout, 10) : undefined,
     /** Optional path to a JSON fuzzy dictionary */
     dict: options.dict || undefined,
+    /** Suppress progression and success logs. */
+    quiet: options.quiet || false,
     /** Whether to bail on the first failure. */
     bail: options.bail || false,
     /** Whether to run regression tests only. */
@@ -200,6 +204,10 @@ export async function main() {
     }
   }
 
+  if (runConfig.quiet) {
+    radio.emit("logMessage", `Running in quiet mode.`);
+  }
+
   if (runConfig.bail) {
     radio.emit("logMessage", `Bailing on first failure.`);
   }
@@ -259,6 +267,7 @@ export async function main() {
           runConfig.timeout,
           dictionary,
           runConfig.dial,
+          runConfig.quiet,
           runConfig.bail,
           runConfig.regr,
           radio
@@ -277,6 +286,7 @@ export async function main() {
           runConfig.runs,
           runConfig.timeout,
           dictionary,
+          runConfig.quiet,
           runConfig.bail,
           runConfig.regr,
           radio

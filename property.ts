@@ -38,6 +38,7 @@ import { EnrichedContractInterfaceFunction } from "./shared.types";
  * @param runs The number of test runs.
  * @param timeout The execution timeout in milliseconds.
  * @param dictionary The fuzzing dictionary.
+ * @param quiet Suppresses [PASS] and progression logs.
  * @param bail Stop execution after the first failure and prevent further
  * shrinking.
  * @param regr Whether to run regression tests only.
@@ -54,6 +55,7 @@ export const checkProperties = async (
   runs: number | undefined,
   timeout: number | undefined,
   dictionary: Record<string, any[]> | undefined,
+  quiet: boolean,
   bail: boolean,
   regr: boolean,
   radio: EventEmitter
@@ -232,6 +234,7 @@ export const checkProperties = async (
         timeout: undefined, // no timeout for regressions by default
         dictionary,
         seed: regression.seed,
+        quiet,
         bail,
         radio,
         testFunctions,
@@ -254,6 +257,7 @@ export const checkProperties = async (
       timeout,
       dictionary,
       seed,
+      quiet,
       bail,
       radio,
       testFunctions,
@@ -274,6 +278,7 @@ interface PropertyTestConfig {
   timeout: number | undefined;
   dictionary: Record<string, any[]> | undefined;
   seed: number | undefined;
+  quiet: boolean;
   bail: boolean;
   radio: EventEmitter;
 }
@@ -307,6 +312,7 @@ const propertyTest = async (
     timeout,
     dictionary,
     seed,
+    quiet,
     bail,
     radio,
     testFunctions,
@@ -494,17 +500,19 @@ const propertyTest = async (
                 statistics.test!.successful.get(r.selectedTestFunction.name)! +
                 1
               );
-              radio.emit(
-                "logMessage",
-                `₿ ${simnet.burnBlockHeight.toString().padStart(8)} ` +
-                `Ӿ ${simnet.blockHeight.toString().padStart(8)}   ` +
-                `${dim(testCallerWallet)} ` +
-                `${green("[PASS]")} ` +
-                `${targetContractName} ` +
-                `${underline(r.selectedTestFunction.name)} ` +
-                `${printedTestFunctionArgs} ` +
-                green(testFunctionCallClarityResult)
-              );
+              if (!quiet) {
+                radio.emit(
+                  "logMessage",
+                  `₿ ${simnet.burnBlockHeight.toString().padStart(8)} ` +
+                  `Ӿ ${simnet.blockHeight.toString().padStart(8)}   ` +
+                  `${dim(testCallerWallet)} ` +
+                  `${green("[PASS]")} ` +
+                  `${targetContractName} ` +
+                  `${underline(r.selectedTestFunction.name)} ` +
+                  `${printedTestFunctionArgs} ` +
+                  green(testFunctionCallClarityResult)
+                );
+              }
 
               if (r.canMineBlocks) {
                 simnet.mineEmptyBurnBlocks(r.burnBlocks);
@@ -558,7 +566,7 @@ const propertyTest = async (
       numRuns: runs,
       reporter: radioReporter,
       seed: seed,
-      verbose: true,
+      verbose: false, // Turn off fast-check verbose to rely on our hooks
       interruptAfterTimeLimit: timeout,
     }
   );
