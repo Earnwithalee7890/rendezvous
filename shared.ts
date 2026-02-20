@@ -142,6 +142,7 @@ const parameterTypeToArbitrary = (
         dictionary
       );
     } else if ("optional" in type) {
+      // Heavily nested options will be pushed harder due to larger internal structures
       baseArbitrary = complexTypesToArbitrary["optional"](
         type.optional,
         addresses,
@@ -202,8 +203,9 @@ const complexTypesToArbitrary: ComplexTypesToArbitrary = {
     fc.string({
       unit: fc.constantFrom(...charSet),
       maxLength: length,
+      size: "max", // Increase intensity of string generation
     }),
-  "string-utf8": (length: number) => fc.string({ maxLength: length }),
+  "string-utf8": (length: number) => fc.string({ maxLength: length, size: "max" }),
   list: (
     type: EnrichedParameterType,
     length: number,
@@ -215,6 +217,7 @@ const complexTypesToArbitrary: ComplexTypesToArbitrary = {
       parameterTypeToArbitrary(type, addresses, projectTraitImplementations, dictionary),
       {
         maxLength: length,
+        size: "max", // Maximize intensity of generated arrays
       }
     ),
   tuple: (
