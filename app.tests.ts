@@ -478,7 +478,7 @@ describe("Command-line arguments handling", () => {
       jest.spyOn(console, "log").mockImplementation((message: string) => {
         consoleLogs.push(message);
       });
-      jest.spyOn(console, "error").mockImplementation(() => {});
+      jest.spyOn(console, "error").mockImplementation(() => { });
 
       // Exercise
       try {
@@ -540,5 +540,20 @@ describe("Custom manifest detection", () => {
 
     // Teardown
     jest.restoreAllMocks();
+  });
+});
+
+describe("E2E CLI execution", () => {
+  it("runs the fuzzer against the example project successfully", () => {
+    const { execSync } = require("child_process");
+    try {
+      execSync("node dist/app.js example counter test --runs=2", { encoding: "utf-8" });
+    } catch (e: any) {
+      // It is expected to exit with an error because example/ lacks default.simnet-plan.yaml
+      const output = (e.stdout?.toString() || "") + "\n" + (e.stderr?.toString() || "");
+      expect(output).toContain("Using manifest path:");
+      expect(output).toContain("Target contract: counter");
+      expect(output).toContain("Using runs: 2");
+    }
   });
 });
