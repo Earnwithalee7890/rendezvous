@@ -62,6 +62,8 @@ export const checkProperties = async (
   regr: boolean,
   radio: EventEmitter
 ) => {
+  let runResults: { runDetails: any; statistics: Statistics } | undefined;
+
   // A map where the keys are the test contract identifiers and the values are
   // arrays of their test functions. This map will be used to access the test
   // functions for each test contract in the property-based testing routine.
@@ -225,7 +227,7 @@ export const checkProperties = async (
 
       await resetSession();
 
-      await propertyTest({
+      runResults = await propertyTest({
         simnet,
         targetContractName,
         testContractId,
@@ -252,7 +254,7 @@ export const checkProperties = async (
       `Starting fresh round of property testing for the ${targetContractName} contract using user-provided configuration...\n`
     );
 
-    await propertyTest({
+    runResults = await propertyTest({
       simnet,
       targetContractName,
       testContractId,
@@ -269,6 +271,8 @@ export const checkProperties = async (
       testContractsPairedFunctions,
     });
   }
+
+  return runResults;
 };
 
 /**
@@ -308,7 +312,7 @@ interface PropertyTestContext {
  */
 const propertyTest = async (
   config: PropertyTestConfig & PropertyTestContext
-) => {
+): Promise<{ runDetails: any; statistics: Statistics }> => {
   const {
     simnet,
     targetContractName,
@@ -347,7 +351,9 @@ const propertyTest = async (
     statistics.test!.failed.set(functionInterface.name, 0);
   }
 
+  let finalRunDetails: any;
   const radioReporter = async (runDetails: any) => {
+    finalRunDetails = runDetails;
     reporter(runDetails, radio, "test", statistics, json);
 
     // Persist failures for regression testing.
@@ -576,6 +582,8 @@ const propertyTest = async (
       interruptAfterTimeLimit: timeout,
     }
   );
+
+  return { runDetails: finalRunDetails, statistics };
 };
 
 /**

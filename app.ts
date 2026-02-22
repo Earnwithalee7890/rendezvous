@@ -14,6 +14,7 @@ import { version } from "./package.json";
 import { red } from "ansicolor";
 import { existsSync, readFileSync } from "fs";
 import { parseArgs } from "util";
+import { generateHtmlReport } from "./report";
 
 
 const logger = (log: string, logLevel: "log" | "error" | "info" = "log") => {
@@ -60,9 +61,9 @@ const helpMessage = `
     --dict=<f>    Path to a JSON dictionary of values
     --dial=<f>    Path to custom dialers file
     -q, --quiet   Suppress [PASS] and progression logs
-    --json        Output final results as JSON
     --regr        Run regression tests only
     --bail        Stop on first failure
+    --html <path> Target path for visual HTML report
     -h, --help    Show this message
 
   Learn more: https://stacks-network.github.io/rendezvous/
@@ -84,6 +85,7 @@ export async function main() {
       json: { type: "boolean" },
       bail: { type: "boolean" },
       regr: { type: "boolean" },
+      html: { type: "string" },
       help: { type: "boolean", short: "h" },
     },
   });
@@ -112,6 +114,8 @@ export async function main() {
     bail: options.bail || false,
     /** Whether to run regression tests only. */
     regr: options.regr || false,
+    /** The path for the visual HTML report. */
+    html: options.html || undefined,
     /** The path to the dialer file. */
     dial: options.dial || undefined,
     /** Whether to show the help message. */
@@ -229,6 +233,10 @@ export async function main() {
     radio.emit("logMessage", `Using dial path: ${runConfig.dial}`);
   }
 
+  if (runConfig.html !== undefined) {
+    radio.emit("logMessage", `Using HTML report path: ${runConfig.html}`);
+  }
+
   // Divider between the run configuration and the execution.
   radio.emit("logMessage", LOG_DIVIDER + "\n");
 
@@ -263,9 +271,10 @@ export async function main() {
     // Select the testing routine based on `type`.
     // If "invariant", call `checkInvariants` to verify contract invariants.
     // If "test", call `checkProperties` for property-based testing.
+    let runResults: any;
     switch (runConfig.type) {
       case "invariant": {
-        await checkInvariants(
+        runResults = await checkInvariants(
           simnet,
           resetSession,
           runConfig.sutContractName,
@@ -286,7 +295,7 @@ export async function main() {
       }
 
       case "test": {
-        await checkProperties(
+        runResults = await checkProperties(
           simnet,
           resetSession,
           runConfig.sutContractName,
@@ -304,6 +313,15 @@ export async function main() {
         );
         break;
       }
+    }
+
+    if (runConfig.html && runResults) {
+      generateHtmlReport(
+        runResults,
+        runConfig.sutContractName,
+        runConfig.type as any,
+        runConfig.html
+      );
     }
   } finally {
     cleanupSession();

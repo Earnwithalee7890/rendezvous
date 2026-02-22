@@ -65,6 +65,8 @@ export const checkInvariants = async (
   regr: boolean,
   radio: EventEmitter
 ) => {
+  let runResults: { runDetails: any; statistics: Statistics } | undefined;
+
   // The Rendezvous identifier is the first one in the list. Only one contract
   // can be fuzzed at a time.
   const rendezvousContractId = rendezvousList[0];
@@ -231,7 +233,7 @@ export const checkInvariants = async (
 
       await resetSession();
 
-      await invariantTest({
+      runResults = await invariantTest({
         simnet,
         targetContractName,
         rendezvousContractId,
@@ -256,7 +258,7 @@ export const checkInvariants = async (
       `Starting fresh round of invariant testing for the ${targetContractName} contract using user-provided configuration...\n`
     );
 
-    await invariantTest({
+    runResults = await invariantTest({
       simnet,
       targetContractName,
       rendezvousContractId,
@@ -274,6 +276,8 @@ export const checkInvariants = async (
       projectTraitImplementations,
     });
   }
+
+  return runResults;
 };
 
 /**
@@ -314,7 +318,7 @@ interface InvariantTestContext {
  */
 const invariantTest = async (
   config: InvariantTestConfig & InvariantTestContext
-) => {
+): Promise<{ runDetails: any; statistics: Statistics }> => {
   const {
     simnet,
     targetContractName,
@@ -374,7 +378,9 @@ const invariantTest = async (
     statistics.invariant!.failed.set(functionInterface.name, 0);
   }
 
+  let finalRunDetails: any;
   const radioReporter = async (runDetails: any) => {
+    finalRunDetails = runDetails;
     reporter(runDetails, radio, "invariant", statistics, json);
 
     // Persist failures for regression testing.
@@ -719,6 +725,8 @@ const invariantTest = async (
       interruptAfterTimeLimit: timeout,
     }
   );
+
+  return { runDetails: finalRunDetails, statistics };
 };
 
 /**
